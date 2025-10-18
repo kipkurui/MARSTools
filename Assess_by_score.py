@@ -588,7 +588,7 @@ def run_assess(score_function, summary_output, raw_output, user_motif_details, c
                 cell_lab = raw_chip_data.split('/')[-1].split('.')[0]
 
                 chip_score = score_chipseq(raw_chip_data, score, user_motif_details)
-                cut_off = len(chip_score[1]) / 2  # use a flexible cut-off dictated by the sze of the input file
+                cut_off = len(chip_score[1]) // 2  # use a flexible cut-off dictated by the size of the input file
 
                 au = compute_auc(chip_score[1], cut_off, label)
                 auc += [au]
@@ -697,7 +697,8 @@ def plot_raw_assess(raw_data, figure_output, stat):
     raw_max = raw_max.drop_duplicates()
 
     raw_edit = raw_max.pivot('Motif', 'Cell_lab', stat)
-    raw_edit.sort(columns="Average", axis=0, ascending=False, inplace=True)
+    # Use sort_values instead of deprecated sort method
+    raw_edit.sort_values(by="Average", axis=0, ascending=False, inplace=True)
     cg = sns.clustermap(raw_edit, method='single', metric="euclidean", z_score=None,
                         annot=True, row_cluster=False, col_cluster=True, linewidths=.15)
     # to rotate the y-axis labels correctly
@@ -728,7 +729,8 @@ def plot_histogram_assess(assess_input, figure_output):
     raw_auc = pd.read_table(assess_input, index_col="Motif")
     raw_auc = raw_auc.drop_duplicates()
     # df = df.T.drop_duplicates().T
-    raw_auc = raw_auc.sort(columns="MNCP", axis=0, ascending=False)
+    # Use sort_values instead of deprecated sort method
+    raw_auc = raw_auc.sort_values(by="MNCP", axis=0, ascending=False)
     labels = raw_auc.index
     x = 10
     if len(labels) > 50:
@@ -753,7 +755,7 @@ def plot_histogram_assess(assess_input, figure_output):
 
 if __name__ == '__main__':
     if len(sys.argv) < 6:
-        print __doc__
+        print(__doc__)
         sys.exit(1)
     tf_par = sys.argv[1]
     scoring_fun = sys.argv[2]

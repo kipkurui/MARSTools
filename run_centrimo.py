@@ -23,6 +23,7 @@ Usage:
 import os
 import sys
 import glob
+import subprocess
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -91,11 +92,43 @@ def run_centrimo(tf_name, chip_seq_list, test_meme_input, files_path, figure=Fal
         # TODO: Also allow input as FASTA
         tab2fasta(chip_seq, '%s/%s.fa' % (tmp_path, file_name), '%s/%s.bg' % (tmp_path, file_name))
 
-        os.system("%s/fasta-get-markov  %s/%s.fa %s/%s.fa.bg" % (meme_path, tmp_path, file_name, tmp_path, file_name))
-        os.system("%s/centrimo --oc %s/%s --verbosity 1 --local --optimize_score --score 5.0 "
-                  "--ethresh 100000.0 --neg %s/%s.bg --bfile %s/%s.fa.bg %s/%s.fa %s" %
-                  (meme_path, tmp_path, file_name, tmp_path, file_name, tmp_path,
-                   file_name, tmp_path, file_name, test_meme_input))
+        # Run fasta-get-markov to generate background model
+        try:
+            subprocess.run(
+                [f"{meme_path}/fasta-get-markov", f"{tmp_path}/{file_name}.fa", f"{tmp_path}/{file_name}.fa.bg"],
+                check=True,
+                capture_output=True,
+                text=True
+            )
+        except subprocess.CalledProcessError as e:
+            print(f"Error running fasta-get-markov: {e}")
+            print(f"STDERR: {e.stderr}")
+            raise
+
+        # Run centrimo for motif enrichment analysis
+        try:
+            subprocess.run(
+                [
+                    f"{meme_path}/centrimo",
+                    "--oc", f"{tmp_path}/{file_name}",
+                    "--verbosity", "1",
+                    "--local",
+                    "--optimize_score",
+                    "--score", "5.0",
+                    "--ethresh", "100000.0",
+                    "--neg", f"{tmp_path}/{file_name}.bg",
+                    "--bfile", f"{tmp_path}/{file_name}.fa.bg",
+                    f"{tmp_path}/{file_name}.fa",
+                    test_meme_input
+                ],
+                check=True,
+                capture_output=True,
+                text=True
+            )
+        except subprocess.CalledProcessError as e:
+            print(f"Error running centrimo: {e}")
+            print(f"STDERR: {e.stderr}")
+            raise
 
         get_centrimo_list("%s/%s/centrimo.txt" % (tmp_path, file_name))
 
@@ -155,7 +188,7 @@ def plot_centrimo(centrimo_in, figure_output):
 
 if __name__ == '__main__':
     if len(sys.argv) < 5:
-        print __doc__
+        print(__doc__)
         sys.exit(1)
     tf = sys.argv[1]
     chip_seq_list = sys.argv[2]

@@ -1,22 +1,29 @@
 import os
-import PIL
-
+import errno
+from PIL import Image
 from distutils.spawn import find_executable
 
+# Try to find MEME path dynamically, fall back to environment variable
 try:
     meme_path = "/%s" % find_executable('meme').strip("meme")
-except AttributeError:
-    # Temporary setting for my server
-    meme_path = "/home/caleb/anaconda2/envs/MARS/bin"
+except (AttributeError, TypeError):
+    # Check environment variable first, then use a sensible default
+    meme_path = os.environ.get('MEME_BIN_PATH', '/usr/local/bin')
+    if not os.path.exists(meme_path):
+        print(f"Warning: MEME path not found at {meme_path}. Please set MEME_BIN_PATH environment variable.")
 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def mkdir_p(path):
-    import os
-    import errno
+    """
+    Create directory with parents, similar to mkdir -p command.
+    Doesn't raise error if directory already exists.
 
+    Args:
+        path: Directory path to create
+    """
     try:
         os.makedirs(path)
     except OSError as exc:
@@ -26,9 +33,17 @@ def mkdir_p(path):
             raise
 
 
-def tab2fasta(posneg, fasta, background):
+def tab2fasta(posneg, fasta, background, cutoff=500):
+    """
+    Convert tab-delimited file to FASTA format, splitting into foreground and background.
+
+    Args:
+        posneg: Input tab-delimited file path
+        fasta: Output FASTA file for foreground sequences (first 'cutoff' sequences)
+        background: Output FASTA file for background sequences (remaining sequences)
+        cutoff: Number of sequences to write to foreground file (default: 500)
+    """
     i = 0
-    # print fasta
     with open(posneg) as tab:
         with open(fasta, 'w') as fa:
             with open(background, 'w') as bg:
@@ -38,7 +53,7 @@ def tab2fasta(posneg, fasta, background):
                         pos = 1
                     else:
                         pos = 2
-                    if i < 500:
+                    if i < cutoff:
                         fa.write(">" + line.split()[0] + '\n' + line.split()[pos] + "\n")
                     else:
                         bg.write(">" + line.split()[0] + '\n' + line.split()[pos] + "\n")
@@ -46,9 +61,31 @@ def tab2fasta(posneg, fasta, background):
 
 
 def rotate_image(figure_in, figure_out):
-    src_im = PIL.Image.open(figure_in)
+    """
+    Rotate an image 270 degrees and save to output file.
+
+    Args:
+        figure_in: Input image file path
+        figure_out: Output image file path
+    """
+    src_im = Image.open(figure_in)
     im = src_im.rotate(270, expand=True)
     im.save(figure_out)
 
 
-revcompl = lambda x: ''.join([{'A': 'T', 'C': 'G', 'G': 'C', 'T': 'A'}[B] for B in x][::-1])
+def revcompl(sequence):
+    """
+    Generate reverse complement of a DNA sequence.
+
+    Args:
+        sequence: DNA sequence string (containing A, C, G, T)
+
+    Returns:
+        Reverse complement of the input sequence
+
+    Example:
+        >>> revcompl('ATCG')
+        'CGAT'
+    """
+    complement_map = {'A': 'T', 'C': 'G', 'G': 'C', 'T': 'A'}
+    return ''.join([complement_map[base] for base in sequence][::-1])

@@ -11,6 +11,7 @@ Usage:
 
 import os
 import sys
+import subprocess
 from math import log
 
 import numpy as np
@@ -33,9 +34,31 @@ def run_tomtom(tf, meme_file, results_folder, figure=False):
     """
     #meme_file = "%s/%s/%s" % (results_folder, tf, tf)
     results_path = "%s/%s" % (results_folder, tf)
-    os.system(
-        "%s/tomtom -min-overlap 1 -dist %s -evalue -text -thresh 1000 -verbosity 1 %s %s >%s_tomtom.txt" %
-        (meme_path, "ed", meme_file, meme_file, results_path))
+
+    # Run tomtom with subprocess for better security
+    try:
+        with open(f"{results_path}_tomtom.txt", 'w') as output_file:
+            subprocess.run(
+                [
+                    f"{meme_path}/tomtom",
+                    "-min-overlap", "1",
+                    "-dist", "ed",
+                    "-evalue",
+                    "-text",
+                    "-thresh", "1000",
+                    "-verbosity", "1",
+                    meme_file,
+                    meme_file
+                ],
+                stdout=output_file,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=True
+            )
+    except subprocess.CalledProcessError as e:
+        print(f"Error running tomtom: {e}")
+        print(f"STDERR: {e.stderr}")
+        raise
 
     clean_tomtom("%s_tomtom.txt" % results_path, "%s.tomtom" % results_path)
     if figure:
@@ -98,7 +121,7 @@ def plot_tomtom(tom_in, figure_output):
 
 if __name__ == '__main__':
     if len(sys.argv) < 4:
-        print __doc__
+        print(__doc__)
         sys.exit(1)
     tf = sys.argv[1]
     test_meme_input = sys.argv[2]

@@ -1,5 +1,6 @@
 import os
 import sys
+import subprocess
 
 import pandas as pd
 import seaborn as sns
@@ -18,8 +19,25 @@ def run_gimme(tf, user_motif, chip_seq_list, results_path, figure=False):
         gimme_mot = '%s/%s.motif' % (results_path, tf)
         meme2gimme(user_motif, gimme_mot)
 
-        os.system("%s/gimme roc %s %s/%s.fa %s/%s.bg >>%s/%s_gimme_metrics.txt" %
-                  (meme_path, gimme_mot, results_path, file_name, results_path, file_name, results_path, tf))
+        # Run gimme roc for motif performance assessment
+        try:
+            with open(f"{results_path}/{tf}_gimme_metrics.txt", 'a') as metrics_file:
+                subprocess.run(
+                    [
+                        f"{meme_path}/gimme", "roc",
+                        gimme_mot,
+                        f"{results_path}/{file_name}.fa",
+                        f"{results_path}/{file_name}.bg"
+                    ],
+                    stdout=metrics_file,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=True
+                )
+        except subprocess.CalledProcessError as e:
+            print(f"Error running gimme roc: {e}")
+            print(f"STDERR: {e.stderr}")
+            raise
     # import glob
     # for i in glob.glob('tmp/*'):
     #     os.remove(i)
@@ -59,7 +77,8 @@ def plot_histogram_gimme(gimme_in, gimme_out, figure_out):
     clean_gimme(gimme_in, gimme_out)
     gimme = pd.read_table(gimme_out)
     new_gimme = pd.pivot_table(gimme, index=['Motif'])
-    new_gimme = new_gimme.sort(columns="ROC AUC", axis=0, ascending=False)
+    # Use sort_values instead of deprecated sort method
+    new_gimme = new_gimme.sort_values(by="ROC AUC", axis=0, ascending=False)
     labels = new_gimme.index
     x = 10
     if len(labels) > 50:
@@ -106,7 +125,7 @@ def meme2gimme(meme, gimme):
 
 if __name__ == '__main__':
     if len(sys.argv) < 5:
-        print __doc__
+        print(__doc__)
         sys.exit(1)
     tf = sys.argv[1]
     chip_seq_list = sys.argv[2]

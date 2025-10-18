@@ -19,6 +19,7 @@ Usage:
 
 import os
 import sys
+import subprocess
 
 import pandas as pd
 import seaborn as sns
@@ -38,9 +39,23 @@ def run_fisim(tf, meme_file, results_folder, figure=False):
     """
 
     tf_path = "%s/%s" % (results_folder, tf)
-    os.chdir("%s/MARSTools/FISIM" % BASE_DIR)  # May need to rethink the location of the scripts
-    os.system("python fisim.py -fileList %s -o %s.fisim -core -ID" % (meme_file, tf_path))
-    os.chdir(BASE_DIR)
+    fisim_script = os.path.join(BASE_DIR, "MARSTools", "FISIM", "fisim.py")
+
+    # Use subprocess instead of os.system for better security and error handling
+    try:
+        result = subprocess.run(
+            [sys.executable, fisim_script, "-fileList", meme_file, "-o", f"{tf_path}.fisim", "-core", "-ID"],
+            cwd=os.path.join(BASE_DIR, "MARSTools", "FISIM"),
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        if result.stdout:
+            print(result.stdout)
+    except subprocess.CalledProcessError as e:
+        print(f"Error running FISIM: {e}")
+        print(f"STDERR: {e.stderr}")
+        raise
 
     fisim_df = pd.read_table(tf_path + '.fisim', index_col="Motifs")
     # Eliminate Duplicates
@@ -65,17 +80,18 @@ def plot_heatmap_fisim(fisim_input, figure_output):
     fisim_df = fisim_df.drop_duplicates()
     fisim_df = fisim_df.T.drop_duplicates().T
     fisim_df.sort_values("Average", axis=0, ascending=False, inplace=True)
-    fisim_df = fisim_df.T.ix[:-1].T
+    # Use iloc instead of deprecated ix
+    fisim_df = fisim_df.T.iloc[:-1].T
     cg = sns.clustermap(fisim_df, method='single', metric="euclidean", row_cluster=False, linewidths=.15)
-    test = plt.setp(cg.ax_heatmap.yaxis.get_majorticklabels(), rotation=0)
-    test = plt.setp(cg.ax_heatmap.xaxis.get_majorticklabels(), rotation=90)
+    plt.setp(cg.ax_heatmap.yaxis.get_majorticklabels(), rotation=0)
+    plt.setp(cg.ax_heatmap.xaxis.get_majorticklabels(), rotation=90)
     fig = plt.gcf()
     fig.savefig(figure_output, bbox_inches='tight')
 
 
 if __name__ == '__main__':
     if len(sys.argv) < 4:
-        print __doc__
+        print(__doc__)
         sys.exit(1)
     tf = sys.argv[1]
     test_meme_input = sys.argv[2]
